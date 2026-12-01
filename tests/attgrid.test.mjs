@@ -13,8 +13,15 @@ function grab(name) {
   return src.slice(start, end + 2);
 }
 
+/* The lodge-year boundary is read from the page rather than repeated here.
+   It has moved once already — March to January, on 1 December 2026 — and a
+   copy of it in this file would have gone on asserting the old rule. */
+const START = Number(src.match(/const LODGE_YEAR_START_MONTH = (\d+)/)[1]);
+assert.ok(START >= 1 && START <= 12, 'LODGE_YEAR_START_MONTH missing from index.html');
+
 const ctx = {};
 new Function('ctx', [
+  'const LODGE_YEAR_START_MONTH = ' + START + ';',
   "const MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];",
   "const ATT_COUNTED = new Set(['C','NO','NC']);",
   "const MONTH_INDEX = {jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};",
@@ -26,16 +33,23 @@ new Function('ctx', [
   "ctx.ATT_COUNTED = ATT_COUNTED;"
 ].join('\n'))(ctx);
 
-// ---- a lodge year runs March to February ---------------------------------
+// ---- a lodge year holds twelve months from the start month --------------
+const MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const months = ctx.attTermMonths(2026);
 assert.strictEqual(months.length, 12);
-assert.strictEqual(months[0].key, '2026-03', 'it opens in March of the starting year');
-assert.strictEqual(months[9].key, '2026-12', 'December is still the starting year');
-assert.strictEqual(months[10].key, '2027-01', 'January belongs to the NEXT calendar year');
-assert.strictEqual(months[11].key, '2027-02', 'and it closes in February');
-assert.deepStrictEqual(months.map(m => m.label),
-  ['Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb']);
-console.log('PASS  a lodge year runs March to February, and January rolls the year');
+assert.strictEqual(months[0].key, '2026-' + String(START).padStart(2, '0'),
+  'it opens in the start month of the starting year');
+for (let i = 0; i < 12; i++) {
+  const m = START + i;
+  const wrapped = m > 12;
+  assert.strictEqual(months[i].key,
+    (wrapped ? 2027 : 2026) + '-' + String(wrapped ? m - 12 : m).padStart(2, '0'),
+    'month ' + i + ' of the term');
+  assert.strictEqual(months[i].label, MONTH_SHORT[(wrapped ? m - 12 : m) - 1]);
+  assert.strictEqual(months[i].year, wrapped ? 2027 : 2026,
+    'a month past December belongs to the next calendar year');
+}
+console.log('PASS  a lodge year runs 12 months from month ' + START + ', wrapping at December');
 
 // ---- which codes count ---------------------------------------------------
 for (const c of ['C', 'NO', 'NC']) assert.ok(ctx.ATT_COUNTED.has(c), c + ' must count');

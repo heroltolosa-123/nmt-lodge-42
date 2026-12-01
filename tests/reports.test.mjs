@@ -30,7 +30,11 @@ const src = [grabIife('const CRC_TABLE')].concat(['function crc32','function xml
              'function safeSheetName','function sheetXml','function buildXlsx','function zip(',
              'function monthKey','function currentTermRange'].map(grab)).join('\n');
 const MONTH_INDEX = { jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11 };
-const mod = new Function('MONTH_INDEX', src + '; return {buildXlsx, monthKey, currentTermRange, safeSheetName};')(MONTH_INDEX);
+/* Read from the page, never repeated here: the boundary moved once already. */
+const START = Number(js.match(/const LODGE_YEAR_START_MONTH = (\d+)/)[1]);
+assert.ok(START >= 1 && START <= 12, 'LODGE_YEAR_START_MONTH missing from index.html');
+const mod = new Function('MONTH_INDEX', 'LODGE_YEAR_START_MONTH',
+  src + '; return {buildXlsx, monthKey, currentTermRange, safeSheetName};')(MONTH_INDEX, START);
 
 // --- monthKey ---
 assert.strictEqual(mod.monthKey('Mar 2026'), '2026-03');
@@ -55,10 +59,14 @@ assert.deepStrictEqual(inRange('2026-01',''), ['Mar 2026','Jun 2026','Sep 2026']
 assert.deepStrictEqual(inRange('',''), months);
 console.log('range filter: Mar2026-Feb2027 ->', inRange('2026-03','2027-02').join(', '));
 
-// --- lodge year preset: March to February ---
+// --- lodge year preset: twelve months from the start month ---
 const t = mod.currentTermRange();
-assert.ok(/^\d{4}-03$/.test(t.from) && /^\d{4}-02$/.test(t.to), 'term range shape: ' + JSON.stringify(t));
-assert.strictEqual(Number(t.to.slice(0,4)) - Number(t.from.slice(0,4)), 1);
+const pad = n => String(n).padStart(2, '0');
+assert.strictEqual(t.from.slice(5), pad(START), 'term opens in the start month: ' + JSON.stringify(t));
+assert.strictEqual(t.to.slice(5), pad(START === 1 ? 12 : START - 1),
+  'term closes the month before it opens: ' + JSON.stringify(t));
+assert.strictEqual(Number(t.to.slice(0,4)) - Number(t.from.slice(0,4)), START === 1 ? 0 : 1,
+  'only a term that does not start in January spans two calendar years');
 console.log('this lodge year:', t.from, '->', t.to);
 
 // --- sheet names Excel would refuse ---

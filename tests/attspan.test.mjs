@@ -30,7 +30,13 @@ const grab = name => {
   throw new Error('unbalanced ' + name);
 };
 
+/* Read from the page, never repeated here: the boundary moved once already
+   and a copy in this file would have gone on asserting the old rule. */
+const START = Number(js.match(/const LODGE_YEAR_START_MONTH = (\d+)/)[1]);
+assert.ok(START >= 1 && START <= 12, 'LODGE_YEAR_START_MONTH missing from index.html');
+
 const api = new Function(
+  'const LODGE_YEAR_START_MONTH = ' + START + ';\n' +
   "const MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];\n" +
   'const ATT_MAX_MONTHS = 36;\n' +
   ['function attMonthCell', 'function attMonthRange', 'function attTermMonths'].map(grab).join('\n') +
@@ -46,13 +52,17 @@ assert.ok(js.includes("const MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun',
 
 // --- a lodge year ---
 const t = term(2026);
+const pad = n => String(n).padStart(2, '0');
+const expected = [];
+for (let i = 0; i < 12; i++) {
+  const m = START + i;
+  expected.push((m > 12 ? 2027 : 2026) + '-' + pad(m > 12 ? m - 12 : m));
+}
 assert.strictEqual(t.length, 12);
-assert.deepStrictEqual(keys(t), ['2026-03','2026-04','2026-05','2026-06','2026-07','2026-08',
-  '2026-09','2026-10','2026-11','2026-12','2027-01','2027-02'],
-  'March to the February following it');
-assert.strictEqual(t[0].label, 'Mar');
-assert.strictEqual(t[11].label, 'Feb');
-assert.strictEqual(t[11].year, 2027, 'February belongs to the next calendar year');
+assert.deepStrictEqual(keys(t), expected, 'twelve months from the start month');
+assert.strictEqual(t[0].label, api.MONTH_SHORT[START - 1]);
+assert.strictEqual(t[11].year, START === 1 ? 2026 : 2027,
+  'a term that does not start in January runs into the next calendar year');
 t.forEach(mo => assert.strictEqual(mo.label, api.MONTH_SHORT[Number(mo.key.slice(5)) - 1],
   'the label on a column must name the month in its key'));
 

@@ -1272,7 +1272,7 @@
     text-transform:none; color:var(--text); min-width:190px }
 
 
-  /* attendance grouped by lodge year (March to February) */
+  /* attendance grouped by lodge year */
   .term-list{ margin-top:14px; display:flex; flex-direction:column; gap:14px }
   .term-block{ padding-top:12px; border-top:1px solid var(--line) }
   .term-block:first-child{ border-top:0; padding-top:0 }
@@ -1802,7 +1802,7 @@
       <!-- ATTENDANCE — a whole lodge year at once -->
       <div class="card admin-sub" id="sub-attendance" style="display:none">
         <h2 style="margin-top:0"><svg class="icon icon-lg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg>Attendance &amp; Arrears</h2>
-        <p class="hint">A lodge year on one page by default, March to February &mdash; or any span of
+        <p class="hint">A lodge year on one page by default &mdash; or any span of
            months you ask for. Change any cell and the figure beside it moves with it.
            <strong>C</strong>, <strong>NO</strong> and <strong>NC</strong> count toward the six
            needed to vote; <strong>NP</strong> and a blank do not. Nothing is sent until you press
@@ -2912,12 +2912,22 @@ async function lookupMember(q) {
 }
 
 /* ---------------------------------------------------------------------
-   LODGE YEAR — the line is installed in March, so a term runs from March
-   to the February following it. Attendance is read against that term,
-   not against the calendar year.
+   LODGE YEAR — the year the Lodge counts attendance by. It is the
+   calendar year, 1 January to 31 December.
+
+   It ran March to February until 1 December 2026, on the reasoning that
+   the line is installed in March. The Secretary corrected that: the
+   Lodge counts by the calendar year whatever month the officers were
+   installed in.
+
+   The boundary is the one constant below and every month, label and
+   bucket on this page is derived from it, so moving it again is a
+   one-line change here and a matching one in apps-script.js. It is not
+   cosmetic: it re-slices every count, and the count decides the vote.
    --------------------------------------------------------------------- */
 const MONTH_INDEX = { jan:0, feb:1, mar:2, apr:3, may:4, jun:5,
                       jul:6, aug:7, sep:8, oct:9, nov:10, dec:11 };
+const LODGE_YEAR_START_MONTH = 1;        // January. Must match apps-script.js.
 
 /* Which marks count toward the six needed to vote, and which standings put a
    brother off the active roll. Declared here, above everything that reads
@@ -2942,12 +2952,16 @@ function lodgeYearOf(label) {
   const idx = MONTH_INDEX[m[1].toLowerCase()];
   const year = parseInt(m[2], 10);
   if (idx === undefined || !year) return null;
-  // January and February still belong to the term installed last March.
-  return idx >= 2 ? year : year - 1;
+  // A month before the start month still belongs to the year just gone.
+  return idx >= LODGE_YEAR_START_MONTH - 1 ? year : year - 1;
 }
 
+/* A year starting in January is one calendar year and is written as one.
+   A year starting in any other month straddles two — "2026-27". */
 function lodgeYearLabel(start) {
-  return start + '\u2013' + String(start + 1).slice(-2);
+  return LODGE_YEAR_START_MONTH === 1
+    ? String(start)
+    : start + '\u2013' + String(start + 1).slice(-2);
 }
 
 function groupByLodgeYear(months) {
@@ -2978,10 +2992,10 @@ function renderDetail(m) {
     : 0;
   const termName = currentTerm ? lodgeYearLabel(currentTerm.start) : '';
   const pct = Math.max(0, Math.min(100, Math.round((attTotal / minAtt) * 100)));
-  // Attendance belongs to a lodge year, not a calendar year: the line is
-  // installed in March, so March 2026 and February 2027 are the same term
-  // while January and March 2026 are not. Grouping by "the last 12 entries"
-  // cut straight through an installation and made two terms look like one.
+  // Attendance belongs to a lodge year, which is now the calendar year.
+  // Grouping by "the last 12 entries" cut straight through a year boundary
+  // and made two terms look like one, so it is grouped by the year each
+  // meeting falls in — see LODGE_YEAR_START_MONTH at the top of this script.
   const monthsHtml = groupByLodgeYear(m.months || [])
     .slice(0, 3)
     .map(({ start, entries }) => {
@@ -4966,8 +4980,12 @@ function monthKey(label) {
 
 function currentTermRange() {
   const now = new Date();
-  const start = now.getMonth() >= 2 ? now.getFullYear() : now.getFullYear() - 1;
-  return { from: start + '-03', to: (start + 1) + '-02' };
+  const start = now.getMonth() >= LODGE_YEAR_START_MONTH - 1
+    ? now.getFullYear() : now.getFullYear() - 1;
+  const endMonth = LODGE_YEAR_START_MONTH === 1 ? 12 : LODGE_YEAR_START_MONTH - 1;
+  const endYear  = LODGE_YEAR_START_MONTH === 1 ? start : start + 1;
+  const pad = n => String(n).padStart(2, '0');
+  return { from: start + '-' + pad(LODGE_YEAR_START_MONTH), to: endYear + '-' + pad(endMonth) };
 }
 
 /* Set by wireReports below, so the sub-tab switcher can refresh the lists
@@ -5716,7 +5734,7 @@ function attMonthCell(y, m) {
 function attTermMonths(start) {
   const out = [];
   for (let i = 0; i < 12; i++) {
-    const m = 3 + i;
+    const m = LODGE_YEAR_START_MONTH + i;
     out.push(attMonthCell(m <= 12 ? start : start + 1, m <= 12 ? m : m - 12));
   }
   return out;
@@ -5787,7 +5805,8 @@ function attKnownTerms() {
 
 function currentLodgeYearStart() {
   const now = new Date();
-  return now.getMonth() >= 2 ? now.getFullYear() : now.getFullYear() - 1;
+  return now.getMonth() >= LODGE_YEAR_START_MONTH - 1
+    ? now.getFullYear() : now.getFullYear() - 1;
 }
 
 /* What the sheet holds for this brother in this month, before any edit. */
@@ -5890,8 +5909,11 @@ function renderAttendanceGrid() {
 function attSpanWords(span) {
   if (!span.months.length) return 'Give a month to show.';
   if (span.whole) {
+    const first = MONTH_SHORT[LODGE_YEAR_START_MONTH - 1];
+    const last  = MONTH_SHORT[(LODGE_YEAR_START_MONTH + 10) % 12];
     return 'Lodge year ' + lodgeYearLabel(attTermStart) +
-      ' \u2014 March to February, the span the six-attendance rule is counted over.';
+      ' \u2014 ' + first + ' to ' + last +
+      ', the span the six-attendance rule is counted over.';
   }
   const a = span.months[0], b = span.months[span.months.length - 1];
   const where = a.key === b.key ? a.label + ' ' + a.year

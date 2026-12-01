@@ -20,7 +20,8 @@ globalThis.Session = { getScriptTimeZone: () => 'Asia/Manila' };
 globalThis.Utilities = {}; globalThis.Logger = { log: () => {} };
 const api = new Function(src + `
   return { goodStandingFor_, isActiveMember_, goodStandingFormulaFor_,
-           MIN_ATTENDANCE_TO_VOTE, countAttendanceForTerm_, currentLodgeYear_ };`)();
+           MIN_ATTENDANCE_TO_VOTE, countAttendanceForTerm_, currentLodgeYear_,
+           lodgeYearLabel_, LODGE_YEAR_START_MONTH };`)();
 
 let pass = 0;
 const ok = (c, m) => { assert.ok(c, m); pass++; };
@@ -51,21 +52,46 @@ ok(f.includes('$G7') && f.includes('$L7'), 'formula reads Status and arrears');
 ok(/^=IF\(OR\(/.test(f), 'formula shape');
 
 // --- qualified to vote: six meetings, counted in the lodge year ---
+/* The boundary is read from the source, never written down here. It moved
+   once already — March to January, on 1 December 2026 — and a copy of it
+   in this file would have gone on asserting the old rule while the live
+   count said otherwise. Every month below is derived from it. */
 ok(api.MIN_ATTENDANCE_TO_VOTE === 6, 'threshold is six');
+const START = api.LODGE_YEAR_START_MONTH;
+ok(START >= 1 && START <= 12, 'LODGE_YEAR_START_MONTH is a real month');
+
 const term = api.currentLodgeYear_();
 const month = (y, m) => new Date(y, m - 1, 1);
-const five = [3,4,5,6,7].map(m => ({ date: month(term, m), value: 'C' }));
-const six  = five.concat([{ date: month(term, 8), value: 'C' }]);
+/* The nth month of the term, counting from 0, rolling into the next
+   calendar year when the term straddles December. */
+const nth = (n) => {
+  let m = START + n, y = term;
+  while (m > 12) { m -= 12; y += 1; }
+  while (m < 1)  { m += 12; y -= 1; }
+  return month(y, m);
+};
+const five = [0,1,2,3,4].map(n => ({ date: nth(n), value: 'C' }));
+const six  = five.concat([{ date: nth(5), value: 'C' }]);
 ok(api.countAttendanceForTerm_(five, term) === 5, 'five counted');
 ok(api.countAttendanceForTerm_(six,  term) === 6, 'six counted');
 ok((api.countAttendanceForTerm_(five, term) >= api.MIN_ATTENDANCE_TO_VOTE) === false, 'five does not qualify');
 ok((api.countAttendanceForTerm_(six,  term) >= api.MIN_ATTENDANCE_TO_VOTE) === true,  'six qualifies');
 
 // NP and blanks are not attendance; a prior term does not carry over
-ok(api.countAttendanceForTerm_(six.concat([{ date: month(term, 9), value: 'NP' }]), term) === 6, 'NP not counted');
-ok(api.countAttendanceForTerm_(six.concat([{ date: month(term, 9), value: '' }]),   term) === 6, 'blank not counted');
-ok(api.countAttendanceForTerm_([{ date: month(term - 1, 6), value: 'C' }], term) === 0, 'previous term excluded');
-ok(api.countAttendanceForTerm_([{ date: month(term, 2), value: 'C' }], term) === 0, 'February belongs to the prior term');
+ok(api.countAttendanceForTerm_(six.concat([{ date: nth(6), value: 'NP' }]), term) === 6, 'NP not counted');
+ok(api.countAttendanceForTerm_(six.concat([{ date: nth(6), value: '' }]),   term) === 6, 'blank not counted');
+ok(api.countAttendanceForTerm_([{ date: nth(-6) }].map(r => ({ date: r.date, value: 'C' })), term) === 0,
+   'a meeting six months before the term opened is excluded');
+// The month before the term opens belongs to the term before it, whichever
+// month that is. Under a January start that is December of the prior year.
+ok(api.countAttendanceForTerm_([{ date: nth(-1), value: 'C' }], term) === 0,
+   'the month before the term opened belongs to the prior term');
+ok(api.countAttendanceForTerm_([{ date: nth(11), value: 'C' }], term) === 1,
+   'the twelfth month still belongs to this term');
+
+// --- how a lodge year is written ---
+ok(api.lodgeYearLabel_(2026) === (START === 1 ? '2026' : '2026\u201327'),
+   'a calendar year is written as one year, a straddling year as two');
 
 // standing and voting are independent: owing dues does not remove the vote
 const owing = { status: 'Regular', arrears: 9000 };
