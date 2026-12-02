@@ -1046,6 +1046,22 @@
   .an-verdict h4{ margin:0 0 6px; font-size:16px }
   .an-legend{ display:flex; gap:16px; flex-wrap:wrap; font-size:12.5px; color:var(--text-soft); margin-top:8px }
   .an-legend i{ display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:5px }
+  .an-meter{ height:12px; border-radius:7px; background:var(--line); overflow:hidden; margin:10px 0 6px }
+  .an-meter i{ display:block; height:100%; border-radius:7px; transition:width .5s ease }
+  .an-chips{ display:flex; flex-wrap:wrap; gap:7px; margin:8px 0 0 }
+  .an-chip{
+    display:inline-flex; align-items:baseline; gap:6px; font-size:12.5px;
+    padding:4px 10px; border-radius:999px; border:1px solid var(--line-mid);
+    background:var(--surface-2, rgba(255,255,255,.03));
+  }
+  .an-chip b{ font-weight:700; font-variant-numeric:tabular-nums }
+  .an-call{ display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; margin-top:14px }
+  .an-call > div{ border:1px solid var(--line-mid); border-radius:10px; padding:14px 16px }
+  .an-call h4{ margin:0 0 2px; font-size:14.5px }
+  .an-figs{ display:flex; flex-wrap:wrap; gap:26px; margin:14px 0 2px }
+  .an-figs div{ min-width:120px }
+  .an-figs .f{ font-size:22px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.15 }
+  .an-figs .l{ font-size:12px; color:var(--text-soft) }
   /* The grid is wide; the name has to stay on screen or the row loses
      its meaning three months in. */
   #att-table th, #att-table td{ padding:7px 9px; white-space:nowrap }
@@ -1258,6 +1274,13 @@
     font-family:"Times New Roman", Times, Georgia, serif;
     font-size:13.6px; line-height:1.48; max-width:860px;
   }
+  /* The Lodge's own letterhead, lifted from the report the Secretary
+     already circulates, so a sheet printed here and a sheet printed there
+     are the same document. */
+  .sfr-paper .sfr-head{
+    display:block; width:100%; max-width:660px; height:auto;
+    margin:0 auto 22px; border-bottom:1.5px solid #15130f; padding-bottom:12px;
+  }
   .sfr-paper h1{
     font-family:inherit; font-size:16.5px; font-weight:700; text-align:center;
     margin:0; letter-spacing:.04em; text-transform:uppercase; color:inherit;
@@ -1297,6 +1320,11 @@
       font-size:11.6pt;
     }
     #sfr-paper .pl-d{ border-bottom-color:#555 }
+    /* Without this the seals print as grey boxes in most browsers. */
+    #sfr-paper .sfr-head{
+      max-width:none; width:100%; margin:0 auto 16px; padding-bottom:9px;
+      -webkit-print-color-adjust:exact; print-color-adjust:exact;
+    }
     @page{ size:A4 portrait; margin:14mm 12mm }
   }
 
@@ -1890,6 +1918,31 @@
            this page from the same records the rest of the dashboard uses.</p>
 
         <div class="stat-cards" id="an-headline" style="margin-top:16px"></div>
+
+        <div id="an-year"></div>
+
+        <div class="an-block">
+          <h3>This year&rsquo;s dues, and what the Grand Lodge charges for the same men</h3>
+          <p class="an-note">The figure nobody puts beside the other: the Grand Lodge bills the
+             Lodge <em>per head</em>, paid or unpaid. A brother who has not settled does not
+             simply leave a gap in the books &mdash; he leaves a bill the Lodge still has to meet
+             out of what everybody else paid. Set the year&rsquo;s rates here and the sums below
+             follow them.</p>
+          <div class="an-controls" id="an-money-controls">
+            <label class="rc-field"><span>Dues year</span>
+              <select id="mc-year"></select></label>
+            <label class="rc-field"><span>Annual dues, &#8369;</span>
+              <input type="number" id="mc-dues" step="10" min="0" value="6200"></label>
+            <label class="rc-field"><span>Grand Lodge, per head &#8369;</span>
+              <input type="number" id="mc-gl" step="10" min="0" value="2850"></label>
+            <label class="rc-field"><span>Grand Lodge, life member &#8369;</span>
+              <input type="number" id="mc-gllml" step="10" min="0" value="400"></label>
+            <button class="btn btn-sm" type="button" id="mc-load">Read the payment book</button>
+          </div>
+          <div id="an-money"></div>
+        </div>
+
+        <div id="an-call"></div>
 
         <div id="an-sections"></div>
 
@@ -5628,10 +5681,40 @@ function analyticsData() {
   for (let y = thisYear - 10; y < thisYear; y++) recent.push(raisedBy.get(y) || 0);
   const meanRaisings = recent.reduce((a, b) => a + b, 0) / recent.length;
 
+  /* The lodge year being lived in: the latest one that has a mark against
+     it. Taking today's date instead would show an empty chart every
+     January, which tells the Worshipful Master nothing. */
+  const terms = [...marks.keys()].sort((a, b) => a - b);
+  const thisTerm = terms.length ? terms[terms.length - 1] : null;
+  const prevTerm = terms.length > 1 ? terms[terms.length - 2] : null;
+
+  /* Present per month, and marks per brother, for one lodge year. Counted
+     over the whole roll, not just the active: a brother who was suspended
+     in March still sat in the Lodge in February. */
+  function termDetail(term) {
+    if (term === null) return { months: [], byMember: new Map(), totalMarks: 0 };
+    const byMonth = new Map(), byMember = new Map();
+    fullRoster.forEach(m => (m.months || []).forEach(mo => {
+      if (lodgeYearOf(mo.month) !== term) return;
+      if (!ATT_COUNTED.has(String(mo.value || '').trim().toUpperCase())) return;
+      byMonth.set(mo.month, (byMonth.get(mo.month) || 0) + 1);
+      byMember.set(m.memberId, (byMember.get(m.memberId) || 0) + 1);
+    }));
+    const months = [...byMonth.entries()]
+      .map(([key, present]) => ({ key, present, idx: MONTH_INDEX[String(key).slice(0, 3).toLowerCase()] }))
+      .filter(r => r.idx !== undefined)
+      .sort((a, b) => a.idx - b.idx);
+    return { months, byMember, totalMarks: months.reduce((n, r) => n + r.present, 0) };
+  }
+
+  const term = termDetail(thisTerm), prior = termDetail(prevTerm);
+  const lmlActive = active.filter(m => String(m.lml || '').trim().toUpperCase() === 'Y').length;
+
   return {
-    all: fullRoster.length, active: active.length, ages,
+    all: fullRoster.length, active: active.length, ages, activeList: active,
     medianAge: ages.length ? ages[Math.floor(ages.length / 2)] : null,
     raisedBy, marks, attenders, statuses, owing, totalArrears, meanRaisings,
+    thisTerm, prevTerm, term, prior, lmlActive, nonLmlActive: active.length - lmlActive,
     goodStanding: active.filter(m => String(m.goodStanding).toUpperCase() === 'Y').length,
     canVote: active.filter(m => String(m.qualifiedToVote).toUpperCase() === 'Y').length
   };
@@ -5718,19 +5801,274 @@ function anCard(value, label, tone) {
 
 const AN_PESO = n => '₱' + Math.round(n).toLocaleString();
 
+/* A name with a number beside it, which is what an officer acts on. A
+   chart cannot be telephoned. */
+function anChips(rows, max) {
+  if (!rows.length) return '<p class="an-note" style="margin:8px 0 0">Nobody. </p>';
+  const shown = rows.slice(0, max || 14);
+  return '<div class="an-chips">' + shown.map(r =>
+    `<span class="an-chip">${esc(r.name)}<b>${esc(String(r.note))}</b></span>`).join('') +
+    (rows.length > shown.length
+      ? `<span class="an-chip" style="border-style:dashed">and ${rows.length - shown.length} more</span>`
+      : '') + '</div>';
+}
+
+function anMeter(fraction, colour) {
+  const pct = Math.max(0, Math.min(1, fraction || 0)) * 100;
+  return `<div class="an-meter"><i style="width:${pct.toFixed(1)}%;background:${colour}"></i></div>`;
+}
+
+const anFig = (value, label, tone) =>
+  `<div><div class="f"${tone ? ` style="color:var(--${tone})"` : ''}>${value}</div><div class="l">${esc(label)}</div></div>`;
+
+/* ---- the lodge year as it is being lived ----------------------------
+
+   The chart above this one counts a whole year as a single bar, which
+   answers "are we shrinking" and nothing else. The Worshipful Master's
+   question is "is turnout falling, and since when", and that needs a bar
+   per communication. */
+function anRenderYear(d) {
+  const el = document.getElementById('an-year');
+  if (d.thisTerm === null || !d.term.months.length) {
+    el.innerHTML = '<div class="an-block"><h3>The lodge year, meeting by meeting</h3>' +
+      '<p class="an-note">No attendance has been recorded yet.</p></div>';
+    return;
+  }
+  const ms = d.term.months;
+  const mean = d.term.totalMarks / ms.length;
+  const priorMean = d.prior.months.length ? d.prior.totalMarks / d.prior.months.length : null;
+  const last = ms[ms.length - 1];
+  const best = Math.max(...ms.map(r => r.present));
+
+  // Who carries the Lodge: the share of every mark that the busiest ten account for.
+  const counts = [...d.term.byMember.values()].sort((a, b) => b - a);
+  const topTen = counts.slice(0, 10).reduce((a, b) => a + b, 0);
+  const share = d.term.totalMarks ? topTen / d.term.totalMarks : 0;
+
+  let tone = 'ok', verdict;
+  if (priorMean === null) {
+    verdict = `Turnout is averaging <strong>${mean.toFixed(1)}</strong> a communication across the
+               ${ms.length} recorded. There is no earlier year to set it against.`;
+  } else {
+    const change = (mean - priorMean) / priorMean;
+    tone = change < -0.15 ? 'bad' : (change < -0.03 ? 'warn' : 'ok');
+    verdict = `Turnout is averaging <strong>${mean.toFixed(1)}</strong> a communication, against
+               <strong>${priorMean.toFixed(1)}</strong> in ${esc(lodgeYearLabel(d.prevTerm))} &mdash;
+               ${change >= 0 ? 'up' : 'down'} <strong>${Math.abs(change * 100).toFixed(0)}%</strong>.`;
+  }
+
+  el.innerHTML = `
+    <div class="an-block">
+      <h3>The lodge year, meeting by meeting &mdash; ${esc(lodgeYearLabel(d.thisTerm))}</h3>
+      <p class="an-note">Brethren marked present at each communication. The year above counts a
+         whole year as one bar; this is the same year opened up, which is where a decline shows
+         before it is a year old.</p>
+      ${anBars(ms.map(r => ({
+          label: String(r.key).slice(0, 3), value: r.present,
+          colour: r.present >= mean ? 'var(--ok, #7fd6a4)' : 'var(--warn, #e8b45c)'
+        })), { barWidth: 54, title: 'Present at each communication' })}
+      <div class="an-figs">
+        ${anFig(last.present, 'At the last, ' + esc(String(last.key)))}
+        ${anFig(mean.toFixed(1), 'Average this year')}
+        ${anFig(best, 'Best this year')}
+        ${anFig(d.term.byMember.size, 'Different brethren who came')}
+        ${anFig((share * 100).toFixed(0) + '%', 'Carried by the busiest ten')}
+      </div>
+      <div class="an-verdict ${tone}">
+        <h4>${tone === 'bad' ? 'Turnout is falling sharply' : (tone === 'warn' ? 'Turnout is slipping' : 'Turnout is holding')}</h4>
+        <p style="margin:0">${verdict}</p>
+        <p class="an-note" style="margin:10px 0 0">Ten brethren out of
+           ${d.term.byMember.size} who attended account for
+           <strong>${(share * 100).toFixed(0)}%</strong> of every attendance recorded this year.
+           A lodge carried by ten men is one resignation away from a thin meeting.</p>
+      </div>
+    </div>`;
+}
+
+/* ---- the payment book, read once and kept ---------------------------
+
+   Analytics reads the book; it never writes to it. The Secretary's own
+   Dues tab is the only place a payment is recorded. */
+let anDues = null;            // null until read, then an array of rows
+let anDuesTried = false;      // the tab reads the book once, unprompted
+let anDuesBusy = false;
+
+async function anLoadDues() {
+  if (anDuesBusy) return;
+  anDuesBusy = true;
+  const btn = document.getElementById('mc-load');
+  const was = btn.textContent;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Reading…';
+  try {
+    const data = apiAuthAvailable
+      ? await postAction({ action: 'dues' })
+      : await jsonp({ action: 'dues', key: adminKey() });
+    if (!data || data.error) throw new Error((data && data.error) || 'Could not read the book.');
+    anDues = data.dues || [];
+    const years = [...new Set(anDues.map(r => parseInt(r.year, 10)).filter(Boolean))].sort((a, b) => b - a);
+    const sel = document.getElementById('mc-year');
+    sel.innerHTML = years.map(y => `<option value="${y}">${y}</option>`).join('');
+    if (years.length) sel.value = String(years[0]);
+  } catch (err) {
+    anDues = null;
+    document.getElementById('an-money').innerHTML =
+      `<p class="an-note" style="color:var(--bad,#ef8079)">${esc(err.message)}</p>`;
+  } finally {
+    anDuesBusy = false;
+    btn.disabled = false;
+    btn.textContent = was;
+    if (anCached) anRenderMoney(anCached);
+  }
+}
+
+/* The arithmetic on its own, away from the markup, because it is money.
+   `rows` is the payment book or null; everything else comes off the roll.
+   Pure on purpose: a figure that can only be checked by reading a
+   rendered page is a figure nobody checks. */
+function anMoneyFigures(d, rates, rows, year) {
+  const glBill = d.nonLmlActive * rates.glFull + d.lmlActive * rates.glLife;
+  const assessed = d.nonLmlActive * rates.dues;
+  if (!rows) return { glBill, assessed, read: false };
+
+  const paid = rows.filter(r => parseInt(r.year, 10) === year
+    && String(r.status || '').toLowerCase() === 'paid'
+    && (Number(r.amount) || 0) > 0);
+  const collected = paid.reduce((n, r) => n + (Number(r.amount) || 0), 0);
+  const paidMen = new Set(paid.map(r => r.memberId)).size;
+  const unpaid = Math.max(0, d.nonLmlActive - paidMen);
+
+  return {
+    read: true, glBill, assessed, collected, paidMen, unpaid,
+    glGap: collected - glBill,              // over the Grand Lodge's bill, or under it
+    unpaidCostsGl: unpaid * rates.glFull,   // what the unpaid still cost the Lodge
+    share: assessed ? collected / assessed : 0
+  };
+}
+
+function anRenderMoney(d) {
+  const el = document.getElementById('an-money');
+  const rate  = Number(document.getElementById('mc-dues').value) || 0;
+  const glFull = Number(document.getElementById('mc-gl').value) || 0;
+  const glLife = Number(document.getElementById('mc-gllml').value) || 0;
+  const rates = { dues: rate, glFull, glLife };
+  const glBill = anMoneyFigures(d, rates, null, 0).glBill;
+
+  if (anDues === null) {
+    el.innerHTML = `
+      <div class="an-figs">
+        ${anFig(AN_PESO(d.nonLmlActive * rate), 'Assessable this year')}
+        ${anFig(AN_PESO(glBill), 'The Grand Lodge will charge')}
+        ${anFig(d.nonLmlActive, 'Paying brethren')}
+        ${anFig(d.lmlActive, 'Life members')}
+      </div>
+      <p class="an-note">Press <strong>Read the payment book</strong> to set what has actually come
+         in against these two. Nothing is written back &mdash; the book is only read.</p>`;
+    return;
+  }
+
+  const year = parseInt(document.getElementById('mc-year').value, 10);
+  const f = anMoneyFigures(d, rates, anDues, year);
+  const { collected, paidMen, assessed, unpaid, glGap } = f;
+  const tone = glGap >= 0 ? 'ok' : (collected >= glBill * 0.75 ? 'warn' : 'bad');
+
+  el.innerHTML = `
+    <div class="an-figs">
+      ${anFig(AN_PESO(collected), 'Collected for ' + year, 'ok')}
+      ${anFig(AN_PESO(assessed), 'Assessable')}
+      ${anFig(paidMen + ' of ' + d.nonLmlActive, 'Brethren who have paid')}
+      ${anFig(AN_PESO(glBill), 'Owed to the Grand Lodge', 'warn')}
+    </div>
+    ${anMeter(assessed ? collected / assessed : 0, 'var(--ok, #7fd6a4)')}
+    <p class="an-note" style="margin:0">
+      <strong>${assessed ? Math.round(collected / assessed * 100) : 0}%</strong> of the year&rsquo;s
+      dues are in, from <strong>${paidMen}</strong> of ${d.nonLmlActive} assessable brethren.
+      ${d.lmlActive} life members are not assessed by the Lodge and are left out of that figure.</p>
+    <div class="an-verdict ${tone}" style="margin-top:14px">
+      <h4>${glGap >= 0
+            ? 'Collections cover the Grand Lodge'
+            : 'Collections do not yet cover the Grand Lodge'}</h4>
+      <p style="margin:0">The Grand Lodge charges <strong>${AN_PESO(glBill)}</strong> for this roll
+         &mdash; ${d.nonLmlActive} at ${AN_PESO(glFull)} and ${d.lmlActive} life members at
+         ${AN_PESO(glLife)} &mdash; and charges it whether a brother has paid the Lodge or not.
+         ${glGap >= 0
+            ? `What has come in leaves <strong>${AN_PESO(glGap)}</strong> over that bill.`
+            : `What has come in falls <strong>${AN_PESO(-glGap)}</strong> short of it.`}</p>
+      <p class="an-note" style="margin:10px 0 0">Each of the <strong>${unpaid}</strong> brethren
+         still to pay costs the Lodge <strong>${AN_PESO(glFull)}</strong> at the Grand Lodge
+         regardless &mdash; <strong>${AN_PESO(f.unpaidCostsGl)}</strong> in all, met out of what
+         everybody else paid. That is the case for collecting, put in money.</p>
+    </div>`;
+}
+
+/* ---- the list an officer can act on this week ----------------------- */
+function anRenderCall(d) {
+  const rate = Number(document.getElementById('mc-dues').value) || 0;
+  const term = d.term.byMember;
+  const marksOf = m => term.get(m.memberId) || 0;
+
+  const nearly = d.activeList.filter(m => marksOf(m) >= 3 && marksOf(m) < 6)
+    .sort((a, b) => marksOf(b) - marksOf(a))
+    .map(m => ({ name: m.fullName, note: marksOf(m) + '/6' }));
+
+  const unseen = d.activeList.filter(m => marksOf(m) === 0)
+    .map(m => ({ name: m.fullName, note: '0' }));
+
+  const behind = d.activeList.filter(m => (Number(m.arrears) || 0) >= rate && rate > 0)
+    .sort((a, b) => (Number(b.arrears) || 0) - (Number(a.arrears) || 0))
+    .map(m => ({ name: m.fullName, note: AN_PESO(Number(m.arrears) || 0) }));
+
+  document.getElementById('an-call').innerHTML = `
+    <div class="an-block">
+      <h3>Who needs a word before the next stated meeting</h3>
+      <p class="an-note">Not a chart &mdash; a list. These are the brethren where one telephone
+         call still changes the outcome, worked out from the same roll everything above is drawn
+         from. ${d.thisTerm === null ? '' : 'Attendance counted for ' + esc(lodgeYearLabel(d.thisTerm)) + '.'}</p>
+      <div class="an-call">
+        <div>
+          <h4>Within reach of a vote</h4>
+          <p class="an-note" style="margin:2px 0 0">Three to five of the six needed. One or two more
+             meetings and each of these brethren can vote.</p>
+          ${anChips(nearly, 18)}
+        </div>
+        <div>
+          <h4>Not seen at all this year</h4>
+          <p class="an-note" style="margin:2px 0 0">Active on the roll, no mark against any
+             communication. ${unseen.length} of ${d.active}.</p>
+          ${anChips(unseen, 18)}
+        </div>
+        <div>
+          <h4>A year&rsquo;s dues behind or worse</h4>
+          <p class="an-note" style="margin:2px 0 0">Owing ${AN_PESO(rate)} or more &mdash; the point
+             at which good standing is in question.</p>
+          ${anChips(behind, 18)}
+        </div>
+      </div>
+    </div>`;
+}
+
 function renderAnalytics() {
   if (!fullRoster.length) {
     document.getElementById('an-sections').innerHTML = '<p class="hint">The roster has not loaded.</p>';
     return;
   }
   const d = analyticsData();
+  anCached = d;
+
+  const lastMonth = d.term.months.length ? d.term.months[d.term.months.length - 1] : null;
 
   document.getElementById('an-headline').innerHTML =
     anCard(d.active, 'Active brethren') +
+    anCard(lastMonth ? lastMonth.present : '—',
+           lastMonth ? 'Came in ' + lastMonth.key : 'Last meeting') +
     anCard(d.goodStanding, 'In good standing', d.goodStanding < d.active * .6 ? 'warn' : 'ok') +
     anCard(d.canVote, 'Qualified to vote') +
     anCard(AN_PESO(d.totalArrears), 'Owed to the Lodge', d.totalArrears > 200000 ? 'warn' : '') +
     anCard(d.medianAge === null ? '—' : d.medianAge, 'Median age');
+
+  anRenderYear(d);
+  anRenderMoney(d);
+  anRenderCall(d);
 
   const terms = [...d.attenders.keys()].sort((a, b) => a - b);
   const years = [...d.raisedBy.keys()].sort((a, b) => a - b).filter(y => y >= 1990);
@@ -5864,6 +6202,17 @@ function fcNeeded(ages, lapsePercent, target, years) {
 
 ['fc-raisings', 'fc-lapse', 'fc-floor'].forEach(id =>
   document.getElementById(id).addEventListener('input', () => { if (anCached) renderForecast(anCached); }));
+
+/* The rates change every year and the Secretary is the one who knows
+   them, so they are typed rather than baked in. Re-reading the book on
+   every keystroke would be absurd; only the sums are redrawn. */
+['mc-dues', 'mc-gl', 'mc-gllml', 'mc-year'].forEach(id =>
+  document.getElementById(id).addEventListener('input', () => {
+    if (!anCached) return;
+    anRenderMoney(anCached);
+    if (id === 'mc-dues') anRenderCall(anCached);
+  }));
+document.getElementById('mc-load').addEventListener('click', anLoadDues);
 document.getElementById('fc-reset').addEventListener('click', () => {
   if (!anCached) return;
   document.getElementById('fc-raisings').value = Math.round(anCached.meanRaisings * 10) / 10;
@@ -6751,6 +7100,7 @@ let loadSfrTab = () => {};
                 + paperLine('Balance on hand', '', 'pl-sub');
 
     document.getElementById('sfr-paper').innerHTML = `
+      <img class="sfr-head" src="sfr-letterhead.jpg" alt="Noli Me Tangere Lodge No. 42, under the jurisdiction of the Most Worshipful Grand Lodge of Free and Accepted Masons of the Philippines &mdash; New Plaridel Masonic Temple, 1440 San Marcelino St., Ermita, 1000 Manila" width="1401" height="228" decoding="async">
       <h1>Secretary&rsquo;s Financial Report</h1>
       <h2>For the month of ${esc(monthWords(state.month))}</h2>
 
@@ -7005,7 +7355,11 @@ document.querySelectorAll('.admin-subtab').forEach(btn => {
     if (btn.dataset.sub === 'bulletin') loadBulletinAdmin();
     if (btn.dataset.sub === 'accounts') loadAccounts();
     if (btn.dataset.sub === 'attendance') loadAttendanceTab();
-    if (btn.dataset.sub === 'analytics') renderAnalytics();
+    if (btn.dataset.sub === 'analytics') {
+      renderAnalytics();
+      // Once only. A failed read leaves the button to try again by hand.
+      if (anDues === null && !anDuesTried) { anDuesTried = true; anLoadDues(); }
+    }
     if (btn.dataset.sub === 'photos') loadPhotoQueue();
   });
 });
@@ -7473,6 +7827,8 @@ function analyticsExportBuild() {
   const headline = [
     ['Brethren on the roll', d.all],
     ['Active brethren', d.active],
+    ['Life members', d.lmlActive],
+    ['Assessable brethren', d.nonLmlActive],
     ['In good standing', d.goodStanding],
     ['Qualified to vote', d.canVote],
     ['Owed to the Lodge', d.totalArrears],
@@ -7493,6 +7849,9 @@ function analyticsExportBuild() {
     { name: 'Headline', header: ['Figure', 'Value'], rows: headline },
     { name: 'Raised by year', header: ['Year', 'Brethren still on the roll'],
       rows: years.map(y => [y, d.raisedBy.get(y) || 0]) },
+    { name: 'This lodge year',
+      header: ['Communication', 'Brethren present'],
+      rows: d.term.months.map(r => [r.key, r.present]) },
     { name: 'Attendance by year',
       header: ['Lodge year', 'Different brethren who came', 'Marks recorded'],
       rows: terms.map(t => [lodgeYearLabel(t), (d.attenders.get(t) || new Set()).size,
@@ -7505,6 +7864,12 @@ function analyticsExportBuild() {
     { name: 'Arrears', header: ['Brother', 'Status', 'Owes'],
       rows: d.owing.slice().sort((a, b) => (Number(b.arrears) || 0) - (Number(a.arrears) || 0))
         .map(m => [m.fullName, m.status || '', Number(m.arrears) || 0]) },
+    ...(anDues === null ? [] : [{
+      name: 'Collection',
+      header: ['Brother', 'Year', 'Amount', 'Standing', 'Paid on'],
+      rows: anDues.filter(r => String(r.status || '').toLowerCase() === 'paid')
+        .map(r => [r.fullName, r.year, Number(r.amount) || 0, r.status, r.paidOn || ''])
+    }]),
     { name: 'Projection', header: ['Year', 'Brethren projected'],
       rows: projection.map(r => [thisYear + r.year, Math.round(r.total)]) },
     exportAbout([

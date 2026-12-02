@@ -26,6 +26,7 @@ const CACHE = 'nmt42-shell-v1';
 const SHELL = [
   '/',
   '/noli-logo.jpg',
+  '/sfr-letterhead.jpg',
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
@@ -60,7 +61,7 @@ self.addEventListener('message', event => {
 const isShell = url =>
   url.pathname === '/' || url.pathname === '/index.html' ||
   url.pathname === '/manifest.webmanifest' ||
-  url.pathname === '/noli-logo.jpg' || url.pathname === '/charter-1918.webp' ||
+  url.pathname === '/noli-logo.jpg' || url.pathname === '/sfr-letterhead.jpg' || url.pathname === '/charter-1918.webp' ||
   url.pathname.startsWith('/icons/');
 
 self.addEventListener('fetch', event => {
