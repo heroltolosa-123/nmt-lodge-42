@@ -40,6 +40,13 @@
      light behaviour — rake, kindle, draw, spill — never a slide.
      ===================================================================== */
   :root{
+    /* How wide the page is allowed to get. It was a flat 1020px, which on a
+       wide screen left the roster squeezing nine columns into a third of the
+       glass while the rest of the monitor sat empty. Reading width is still
+       protected where it matters — prose blocks carry their own 68ch cap —
+       so widening the shell only ever helps the tables. */
+    --shell:min(1680px, 94vw);
+
     /* ground: four ink planes, deepest to nearest */
     --ink-900:#070907;
     --ink-800:#0b100c;
@@ -454,7 +461,7 @@
   /* =====================================================================
      SHELL + SURFACES
      ===================================================================== */
-  main{ max-width:1020px; margin:0 auto; padding:46px 20px 90px }
+  main{ max-width:var(--shell); margin:0 auto; padding:46px 20px 90px }
   .panel{ display:none }
   .panel.active{ display:block }
 
@@ -481,12 +488,12 @@
   .footer-note{
     text-align:center; color:var(--text-dim); font-size:13px;
     padding:34px 20px 46px; font-family:var(--font-ui);
-    max-width:1020px; margin:0 auto; border-top:1px solid var(--line);
+    max-width:var(--shell); margin:0 auto; border-top:1px solid var(--line);
   }
   .config-warning{
     background:rgba(239,128,121,.10); color:var(--bad); border:1px solid rgba(239,128,121,.35);
     padding:14px 18px; border-radius:var(--radius-sm); font-family:var(--font-ui); font-size:14px;
-    max-width:1020px; margin:20px auto 0;
+    max-width:var(--shell); margin:20px auto 0;
   }
 
   /* ---------- FORM CONTROLS ---------- */
@@ -1112,6 +1119,17 @@
     overflow-x:auto; margin-top:12px; max-height:560px; overflow-y:auto;
     border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--ink-800);
   }
+
+  /* The roster is nine columns and the two that matter most — a brother's
+     name and what is noted against him — were the two being folded into
+     three lines each. A floor width keeps the table legible and hands the
+     narrow case to .table-wrap, which already scrolls. */
+  #admin-table{ min-width:1120px }
+  #admin-table td:first-child, #admin-table th:first-child{ white-space:nowrap }
+  #admin-table td:nth-child(2), #admin-table td:nth-child(5),
+  #admin-table td:nth-child(7){ white-space:nowrap }
+  #admin-table th:nth-child(8){ min-width:30ch }
+  #admin-table td:last-child, #admin-table th:last-child{ white-space:nowrap; width:1% }
   #rollcall-table select{ width:100%; padding:8px 10px }
 
   .activity-row{ display:flex; align-items:center; gap:12px; padding:13px 6px; border-bottom:1px solid var(--line) }
@@ -1188,9 +1206,103 @@
   .gallery-search input::-webkit-search-cancel-button{ filter:invert(.6) sepia(1) saturate(2) hue-rotate(5deg) }
 
 
+  /* ---------------- SECRETARY'S FINANCIAL REPORT ----------------
+     Two halves: a dark editor that belongs to the dashboard, and a white
+     sheet that belongs to the Grand Lodge. The sheet is shown on screen
+     rather than conjured at print time, so what the Secretary signs off
+     is the thing he has been looking at. */
+  .sfr-head{ display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin-top:18px }
+  .sfr-field{ display:grid; gap:6px }
+  .sfr-field > span{ font-size:12.5px; color:var(--text-soft); font-family:var(--font-ui) }
+  .sfr-grid{
+    display:grid; gap:18px; margin-top:18px;
+    grid-template-columns:repeat(auto-fit, minmax(min(430px, 100%), 1fr));
+  }
+  .sfr-box{
+    border:1px solid var(--line); border-radius:var(--radius-sm);
+    background:var(--ink-800); padding:17px 19px;
+  }
+  .sfr-box h4{
+    margin:0; font-family:var(--font-ui); font-size:11.5px; letter-spacing:.13em;
+    text-transform:uppercase; color:var(--gold);
+  }
+  .sfr-box > p.hint{ margin:5px 0 13px }
+  .sfr-line{
+    display:grid; grid-template-columns:minmax(0,1fr) 92px 124px 34px;
+    gap:8px; margin-bottom:8px; align-items:center;
+  }
+  .sfr-line input{ padding:9px 11px; font-size:13.5px; min-width:0 }
+  .sfr-line .sfr-amt{ text-align:right }
+  .sfr-del{
+    background:none; border:1px solid var(--line); color:var(--text-dim);
+    border-radius:var(--radius-sm); cursor:pointer; height:36px; font-size:16px; line-height:1;
+  }
+  .sfr-del:hover{ color:var(--bad); border-color:rgba(239,128,121,.4) }
+  .sfr-colhead{
+    display:grid; grid-template-columns:minmax(0,1fr) 92px 124px 34px; gap:8px;
+    font-family:var(--font-ui); font-size:10.5px; letter-spacing:.11em;
+    text-transform:uppercase; color:var(--text-dim); margin-bottom:7px;
+  }
+  .sfr-colhead span:nth-child(3){ text-align:right }
+  .sfr-total{
+    display:flex; justify-content:space-between; gap:12px;
+    border-top:1px solid var(--line-mid); margin-top:11px; padding-top:11px;
+    font-family:var(--font-ui); font-size:13.5px; color:var(--gold-hi);
+  }
+  .sfr-total.sfr-off{ color:var(--bad) }
+  .sfr-box .sfr-field{ margin-bottom:11px }
+
+  .sfr-paper{
+    background:#fdfdfb; color:#15130f; margin-top:18px; padding:52px 58px 46px;
+    border-radius:var(--radius-sm); border:1px solid var(--line);
+    font-family:"Times New Roman", Times, Georgia, serif;
+    font-size:13.6px; line-height:1.48; max-width:860px;
+  }
+  .sfr-paper h1{
+    font-family:inherit; font-size:16.5px; font-weight:700; text-align:center;
+    margin:0; letter-spacing:.04em; text-transform:uppercase; color:inherit;
+  }
+  .sfr-paper h2{
+    font-family:inherit; font-size:14px; font-weight:400; text-align:center;
+    margin:3px 0 26px; color:inherit; letter-spacing:0;
+  }
+  .sfr-paper h3{
+    font-family:inherit; font-size:13.6px; font-weight:700; margin:20px 0 4px; color:inherit;
+  }
+  .sfr-paper .pl{ display:flex; align-items:baseline; margin:2px 0 }
+  .sfr-paper .pl-t{ white-space:pre-wrap }
+  .sfr-paper .pl-d{ flex:1 1 auto; border-bottom:1px dotted #9a958b; margin:0 7px 4px; min-width:18px }
+  .sfr-paper .pl-a{ white-space:nowrap; font-variant-numeric:tabular-nums }
+  .sfr-paper .pl-sub{ padding-left:34px }
+  .sfr-paper .pl-sub2{ padding-left:58px }
+  .sfr-paper .pl-strong, .sfr-paper .pl-strong .pl-a{ font-weight:700 }
+  .sfr-paper .sfr-cert{ margin:34px 0 0; text-align:right }
+  .sfr-paper .sfr-sign{
+    display:grid; grid-template-columns:1fr 1fr; gap:26px 40px; margin-top:30px;
+  }
+  .sfr-paper .sfr-sign .who{ border-top:1px solid #15130f; padding-top:3px; margin-top:34px; font-weight:700 }
+  .sfr-paper .sfr-sign .role{ font-style:italic }
+  .sfr-paper .sfr-neg{ color:#9a2b22 }
+  @media (max-width:760px){ .sfr-paper{ padding:30px 22px } }
+
+  /* Printing hands over the whole page to the sheet. Hiding by visibility
+     rather than display keeps the sheet's own layout intact. */
+  @media print{
+    body{ background:#fff }
+    body *{ visibility:hidden }
+    #sfr-paper, #sfr-paper *{ visibility:visible }
+    #sfr-paper{
+      position:absolute; left:0; top:0; width:100%; max-width:none;
+      margin:0; padding:0 8mm; border:0; border-radius:0; background:#fff;
+      font-size:11.6pt;
+    }
+    #sfr-paper .pl-d{ border-bottom-color:#555 }
+    @page{ size:A4 portrait; margin:14mm 12mm }
+  }
+
   /* ---------------- FOOTER ---------------- */
   .site-footer{
-    max-width:1020px; margin:0 auto; padding:46px 20px 60px;
+    max-width:var(--shell); margin:0 auto; padding:46px 20px 60px;
     border-top:1px solid var(--line); font-family:var(--font-ui);
   }
   .foot-grid{
@@ -1755,6 +1867,9 @@
         <button class="ribbon-btn admin-subtab" role="tab" aria-selected="false" data-sub="reports">
           <span class="btn-icon-row"><svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6M9 15h6"/></svg>Reports</span>
         </button>
+        <button class="ribbon-btn admin-subtab editors-only" role="tab" aria-selected="false" data-sub="sfr">
+          <span class="btn-icon-row"><svg class="icon" viewBox="0 0 24 24"><path d="M6 2h9l5 5v15a0 0 0 0 1 0 0H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"/><path d="M15 2v5h5"/><path d="M8 13h8M8 17h5"/></svg>Financial Report</span>
+        </button>
         <button class="ribbon-btn admin-subtab editors-only" role="tab" aria-selected="false" data-sub="photos">
           <span class="btn-icon-row"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="12" cy="12" r="3.2"/><path d="M8 5l1.5-2h5L16 5"/></svg>Photos<span id="photo-badge" class="badge bad" style="margin-left:7px;display:none"></span></span>
         </button>
@@ -1852,6 +1967,35 @@
       </div>
 
       <!-- MEMBER PHOTOGRAPHS -->
+      <!-- SECRETARY'S FINANCIAL REPORT -->
+      <div class="card admin-sub" id="sub-sfr" style="display:none">
+        <h2 style="margin-top:0"><svg class="icon icon-lg" viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"/><path d="M15 2v5h5"/><path d="M8 13h8M8 17h5"/></svg>Secretary&rsquo;s Financial Report</h2>
+        <p class="hint">Builds the monthly report in the form the Grand Lodge expects, totals it as
+           you type, and prints a clean sheet ready for the Auditor&rsquo;s and the Worshipful
+           Master&rsquo;s signatures. Nothing here is written to the sheet &mdash; it is a document,
+           not a transaction. The draft stays in this browser until you clear it.</p>
+
+        <div class="sfr-head">
+          <label class="sfr-field"><span>Month of the report</span>
+            <input type="month" id="sfr-month"></label>
+          <label class="sfr-field"><span>Period covered, from</span>
+            <input type="date" id="sfr-from"></label>
+          <label class="sfr-field"><span>to</span>
+            <input type="date" id="sfr-to"></label>
+          <button class="btn btn-sm" type="button" id="sfr-pull">Fill from the payment book</button>
+          <button class="btn btn-sm" type="button" id="sfr-print">Print / save as PDF</button>
+          <button class="btn btn-sm btn-ghost" type="button" id="sfr-clear">Start this month again</button>
+        </div>
+        <p class="hint" id="sfr-msg" role="status" aria-live="polite" style="margin-top:10px">&nbsp;</p>
+
+        <div class="sfr-grid" id="sfr-editor"></div>
+
+        <h3 style="margin:34px 0 0">What will print</h3>
+        <p class="hint" style="margin-top:4px">Exactly this page, on its own, with nothing else from
+           the dashboard on it.</p>
+        <div class="sfr-paper" id="sfr-paper"></div>
+      </div>
+
       <div class="card admin-sub" id="sub-photos" style="display:none">
         <h2 style="margin-top:0"><svg class="icon icon-lg" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="12" cy="12" r="3.2"/><path d="M8 5l1.5-2h5L16 5"/></svg>Member Photographs</h2>
         <p class="hint">Pictures the brethren have sent from Find My Status. Nothing here is on
@@ -2806,9 +2950,22 @@ function countUpAll(root) {
    covered for free, and a new render path cannot silently opt out. */
 if ('MutationObserver' in window) {
   let pending = null;
-  new MutationObserver(() => {
+  let roots = new Set();
+  new MutationObserver(records => {
+    /* Only the subtrees that actually changed. Sweeping the whole document
+       cost the same whether one card had redrawn or nothing had, and the
+       roster pays that bill on every keystroke. */
+    records.forEach(r => { if (r.target && r.target.nodeType === 1) roots.add(r.target); });
     if (pending) return;
-    pending = setTimeout(() => { pending = null; kindle(); countUpAll(); }, 16);
+    pending = setTimeout(() => {
+      pending = null;
+      const scopes = roots; roots = new Set();
+      scopes.forEach(node => {
+        if (!node.isConnected) return;    // replaced again before we got here
+        kindle(node);
+        countUpAll(node);
+      });
+    }, 16);
   }).observe(document.querySelector('main'), { childList: true, subtree: true });
 }
 
@@ -4634,15 +4791,16 @@ function renderTable() {
     chip.innerHTML = label
       ? `<span class="roster-chip">${esc(label)}<button type="button" id="roster-chip-clear" aria-label="Show everyone again" title="Show everyone again">\u00d7</button></span>`
       : '';
-    const clearBtn = document.getElementById('roster-chip-clear');
-    if (clearBtn) clearBtn.addEventListener('click', clearRosterFilters);
   }
   if (typeof syncStatCards === 'function') syncStatCards();
 
-  shown
-    .forEach(m => {
-      const tr = document.createElement('tr');
-      tr.innerHTML = `
+  /* One string, one write. Appending a hundred and thirty rows one at a
+     time made the browser lay the table out a hundred and thirty times,
+     and it showed on every keystroke in the search box. This also leaves
+     a single mutation for the light observer to answer instead of one
+     per row. */
+  tbody.innerHTML = shown.map(m => `
+      <tr>
         <td><span class="roster-name">${avatarHtml(m, 'avatar-sm')}<span>${esc(m.fullName)}</span></span></td>
         <td>${esc(m.yearRaised || '—')}</td>
         <td><span class="badge ${statusBadgeClass(m.status)}">${m.status || '—'}</span></td>
@@ -4652,14 +4810,30 @@ function renderTable() {
         <td>${m.arrears ? '₱' + Number(m.arrears).toLocaleString() : '—'}</td>
         <td>${rosterAttention(m).map(r => `<span class="badge warn" style="margin-right:5px">${esc(r)}</span>`).join('')}${esc(m.remarks || m.attendanceRemarks || '')}</td>
         <td><button class="btn editors-only" style="padding:6px 12px;font-size:13px" data-edit="${m.memberId}"><span class="btn-icon-row"><svg class="icon" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit</span></button></td>
-      `;
-      tbody.appendChild(tr);
-    });
-  tbody.querySelectorAll('[data-edit]').forEach(btn => {
-    btn.addEventListener('click', () => openEditMember(btn.dataset.edit));
-  });
+      </tr>`).join('');
 }
-document.getElementById('admin-search').addEventListener('input', renderTable);
+
+/* The chip is rewritten on every render but its holder is not, so the
+   listener goes on the holder. */
+document.getElementById('roster-chip').addEventListener('click', e => {
+  if (e.target.closest('#roster-chip-clear')) clearRosterFilters();
+});
+
+/* Bound once, to the body that outlives every render. Re-binding a
+   listener per button per render is how a table that redraws on each
+   keystroke ends up carrying thousands of them. */
+document.querySelector('#admin-table tbody').addEventListener('click', e => {
+  const btn = e.target.closest('[data-edit]');
+  if (btn) openEditMember(btn.dataset.edit);
+});
+
+/* Typing is the one input that fires per character. Everything else here
+   is a select, which fires once, so only the search box is delayed. */
+function debounced(fn, ms) {
+  let t = null;
+  return () => { clearTimeout(t); t = setTimeout(fn, ms); };
+}
+document.getElementById('admin-search').addEventListener('input', debounced(renderTable, 120));
 document.getElementById('admin-status-filter').addEventListener('change', renderTable);
 document.getElementById('admin-goodstanding-filter').addEventListener('change', renderTable);
 document.getElementById('admin-vote-filter').addEventListener('change', renderTable);
@@ -6323,6 +6497,492 @@ document.getElementById('acct-set').addEventListener('click', async () => {
   } catch (err) { msg.textContent = err.message; }
 });
 
+/* =====================================================================
+   SECRETARY'S FINANCIAL REPORT
+
+   The Grand Lodge wants one shape of page every month, and the Secretary
+   has been building it by hand. This builds it instead: the lines are
+   typed or pulled from the payment book, the totals follow as you type,
+   and the sheet below is the thing that prints — nothing else on the
+   page goes with it.
+
+   WHAT IT DOES NOT DO
+
+   It writes nothing to the spreadsheet. A report is a statement about
+   money already recorded, not a record of it, and a builder that quietly
+   posted dues while you drafted a report would be the worst possible
+   version of this feature. Pulling from the book is a read.
+
+   WHERE THE DRAFT LIVES
+
+   localStorage, one entry per month, in the Secretary's own browser. A
+   draft is unfinished work, not a Lodge record, and it has no business
+   on the roll until it is signed. It survives a reload and a closed tab;
+   it does not travel to another machine.
+
+   THE RECONCILIATION
+
+   Section F is the only part that can disagree with itself, so it is the
+   only part that argues back. Last month's balance plus this month's
+   cash, less what was handed over and what was banked, is what the
+   Secretary should be holding. When that is not zero the figure is shown
+   in red on the sheet, exactly as the November report's own −10 would
+   have been. It is reported, never silently balanced.
+   ===================================================================== */
+let loadSfrTab = () => {};
+
+(function sfrReport() {
+  const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'];
+
+  /* Every list the report can carry, in the order it prints. `sub` is the
+     heading the Grand Lodge's form puts above the lines. */
+  const LISTS = [
+    { key: 'degree',   box: 'A. General Fund',        sub: 'Degree fees received',
+      hint: 'Petition and degree fees taken this month. A candidate has no row on the roll, so these are typed.' },
+    { key: 'cashDues', box: 'A. General Fund',        sub: 'Annual dues received in cash',
+      hint: 'Handed to the Secretary. These are the lines that carry into section F.' },
+    { key: 'bankDues', box: 'B. Deposited at the Lodge account', sub: 'Annual dues deposited',
+      hint: 'Paid straight into the account. Banked already, so they never sit in the Secretary’s hands.' },
+    { key: 'specific', box: 'C. Specific Purpose Fund', sub: 'Lines', hint: 'Usually empty.' },
+    { key: 'other',    box: 'D. Other source',        sub: 'Lines',
+      hint: 'The Almoner’s collection and anything else that is neither dues nor a degree fee.' }
+  ];
+
+  let state = null;
+  let wired = false;
+
+  function blank(month) {
+    return {
+      month: month,
+      from: '', to: '',
+      perCapita: '',
+      degree: [], cashDues: [], bankDues: [], specific: [], other: [],
+      handover: '',
+      priorBalance: '', priorLabel: '',
+      depositedOn: '', depositedAmount: '', depositedWhere: 'the NMT Gen Fund Account',
+      pettyOriginal: '', pettyDisbursed: '', pettyBalance: '',
+      auditor: '', auditorRole: 'Auditor',
+      secretary: '', secretaryRole: 'Secretary',
+      master: '', masterRole: 'Worshipful Master',
+      submitted: ''
+    };
+  }
+
+  const storeKey = m => 'nmt_sfr_' + m;
+
+  function load(month) {
+    try {
+      const raw = localStorage.getItem(storeKey(month));
+      if (raw) return Object.assign(blank(month), JSON.parse(raw), { month: month });
+    } catch (err) { /* private window, or a draft from an older shape */ }
+    return blank(month);
+  }
+
+  function save() {
+    if (!state) return;
+    try { localStorage.setItem(storeKey(state.month), JSON.stringify(state)); }
+    catch (err) { /* nothing to be done, and losing a draft must not break the page */ }
+  }
+
+  /* A typed figure may arrive as "6,200.00", "P6200" or blank. */
+  function num(v) {
+    const n = Number(String(v === null || v === undefined ? '' : v).replace(/[^0-9.−-]/g, '').replace('−', '-'));
+    return isFinite(n) ? n : 0;
+  }
+  function peso(n) {
+    const v = Number(n) || 0;
+    return (v < 0 ? '−P' : 'P') + Math.abs(v).toLocaleString('en-US',
+      { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  const sum = rows => (rows || []).reduce((n, r) => n + num(r.amount), 0);
+
+  function totals() {
+    const a = num(state.perCapita) + sum(state.degree) + sum(state.cashDues);
+    const b = sum(state.bankDues);
+    const c = sum(state.specific);
+    const d = sum(state.other);
+    const receipt = a + b + c + d;
+    const prior = num(state.priorBalance);
+    const handed = num(state.handover);
+    const banked = num(state.depositedAmount);
+    return {
+      a: a, b: b, c: c, d: d, receipt: receipt,
+      handover: handed,
+      total: receipt - handed,
+      prior: prior,
+      inHand: prior + a,
+      banked: banked,
+      onHand: prior + a - handed - banked
+    };
+  }
+
+  /* "October 29 to November 30, 2026" — one year named when both dates
+     fall in it, both named when they do not. */
+  function periodWords() {
+    const f = state.from, t = state.to;
+    if (!f || !t) return '—';
+    const [fy, fm, fd] = f.split('-').map(Number);
+    const [ty, tm, td] = t.split('-').map(Number);
+    const left = MONTH_NAMES[fm - 1] + ' ' + fd + (fy === ty ? '' : ', ' + fy);
+    return left + ' to ' + MONTH_NAMES[tm - 1] + ' ' + td + ', ' + ty;
+  }
+
+  function monthWords(m) {
+    if (!m) return '—';
+    const [y, mo] = String(m).split('-').map(Number);
+    return MONTH_NAMES[mo - 1] + ' ' + y;
+  }
+
+  function prevMonthWords(m) {
+    if (!m) return 'last month';
+    const [y, mo] = String(m).split('-').map(Number);
+    return mo === 1 ? MONTH_NAMES[11] + ' ' + (y - 1) : MONTH_NAMES[mo - 2] + ' ' + y;
+  }
+
+  function longDate(d) {
+    if (!d) return '—';
+    const [y, m, day] = String(d).split('-').map(Number);
+    return MONTH_NAMES[m - 1] + ' ' + day + ', ' + y;
+  }
+
+  /* ---------- the editor ---------- */
+
+  function lineRows(key) {
+    const rows = state[key] || [];
+    return '<div class="sfr-colhead"><span>Who, and what for</span><span>O.R. No.</span>'
+         + '<span>Amount</span><span></span></div>'
+         + rows.map((r, i) => `
+      <div class="sfr-line">
+        <input type="text" value="${esc(r.who || '')}" data-sfr-list="${key}" data-sfr-i="${i}" data-sfr-f="who" placeholder="Bro. Name (for 2027)">
+        <input type="text" value="${esc(r.or || '')}" data-sfr-list="${key}" data-sfr-i="${i}" data-sfr-f="or" placeholder="1661">
+        <input type="text" class="sfr-amt" value="${esc(r.amount === '' || r.amount === undefined ? '' : String(r.amount))}" data-sfr-list="${key}" data-sfr-i="${i}" data-sfr-f="amount" placeholder="6200" inputmode="decimal">
+        <button class="sfr-del" type="button" data-sfr-del="${key}" data-sfr-i="${i}" aria-label="Remove this line" title="Remove this line">×</button>
+      </div>`).join('')
+         + `<button class="btn btn-sm" type="button" data-sfr-add="${key}">Add a line</button>`;
+  }
+
+  function field(f, label, placeholder) {
+    return `<label class="sfr-field"><span>${esc(label)}</span>
+      <input type="text" value="${esc(state[f] === undefined || state[f] === null ? '' : String(state[f]))}" data-sfr-field="${f}" placeholder="${esc(placeholder || '')}"></label>`;
+  }
+
+  function renderEditor() {
+    const t = totals();
+    const box = (title, hint, body, totalLabel, totalValue, off) => `
+      <div class="sfr-box">
+        <h4>${esc(title)}</h4>
+        ${hint ? `<p class="hint">${hint}</p>` : ''}
+        ${body}
+        ${totalLabel ? `<div class="sfr-total${off ? ' sfr-off' : ''}"><span>${esc(totalLabel)}</span><strong>${peso(totalValue)}</strong></div>` : ''}
+      </div>`;
+
+    document.getElementById('sfr-editor').innerHTML = [
+      box('A. General Fund',
+          'Money that came into the Secretary’s own hands this month.',
+          field('perCapita', 'Per capita received', '0')
+          + '<h4 style="margin-top:14px">Degree fees received</h4>' + lineRows('degree')
+          + '<h4 style="margin-top:16px">Annual dues received in cash</h4>' + lineRows('cashDues'),
+          'Total cash received', t.a),
+
+      box('B. Deposited at the Lodge account',
+          'Paid straight into the account, so it never passed through the Secretary’s hands and does not enter section F.',
+          lineRows('bankDues'),
+          'Total bank transfers and deposits made', t.b),
+
+      box('C. Specific Purpose Fund', 'Usually nothing.', lineRows('specific'), 'Sub-total', t.c),
+
+      box('D. Other source',
+          'The Almoner’s collection, and anything that is neither dues nor a degree fee.',
+          lineRows('other'), 'Sub-total', t.d),
+
+      box('E. Transferred to the Treasurer', '',
+          field('handover', 'Cash handover', '0'),
+          'Total receipt less the handover', t.total),
+
+      box('F. Balance on hand with the Secretary',
+          'Last month’s balance plus this month’s cash, less the handover and what was banked. It should come to nothing; when it does not, the sheet says so in red rather than quietly absorbing it.',
+          field('priorBalance', prevMonthWords(state.month) + ' SFR — balance carried in', '0')
+          + field('depositedWhere', 'Deposited with', 'the NMT Gen Fund Account')
+          + `<label class="sfr-field"><span>Date deposited</span><input type="date" value="${esc(state.depositedOn || '')}" data-sfr-field="depositedOn"></label>`
+          + field('depositedAmount', 'Amount deposited', '0'),
+          'Cash on hand with the Secretary', t.onHand, Math.abs(t.onHand) > 0.004),
+
+      box('Petty cash fund', 'Left blank on the printed sheet if you leave it blank here.',
+          field('pettyOriginal', 'Original amount', '')
+          + field('pettyDisbursed', 'Disbursement', '')
+          + field('pettyBalance', 'Balance on hand', ''), '', 0),
+
+      box('Signatures', 'Filled from the Officers tab where it can be, and typed over where it cannot.',
+          field('auditor', 'Audited by', 'WB Name, PDGL')
+          + field('auditorRole', 'under the name', 'Auditor')
+          + field('secretary', 'Prepared by', 'WB Name, IPM')
+          + field('secretaryRole', 'under the name', 'Secretary')
+          + field('master', 'Approved by', 'Bro. Name')
+          + field('masterRole', 'under the name', 'Worshipful Master')
+          + `<label class="sfr-field"><span>Submitted on</span><input type="date" value="${esc(state.submitted || '')}" data-sfr-field="submitted"></label>`,
+          '', 0)
+    ].join('');
+  }
+
+  /* ---------- the sheet ---------- */
+
+  function paperLine(text, amount, cls) {
+    return '<div class="pl ' + (cls || '') + '"><span class="pl-t">' + text + '</span>'
+         + '<span class="pl-d"></span><span class="pl-a">'
+         + (amount === null ? '' : amount) + '</span></div>';
+  }
+
+  function paperRows(rows, indent) {
+    return (rows || []).map(r => paperLine(
+      esc(r.who || '') + (r.or ? ' (O.R. No. ' + esc(r.or) + ')' : ''),
+      peso(num(r.amount)), indent)).join('');
+  }
+
+  function renderPaper() {
+    const t = totals();
+    const neg = t.onHand < -0.004 || t.onHand > 0.004 ? ' sfr-neg' : '';
+    const petty = [
+      state.pettyOriginal ? paperLine('Original amount', esc(state.pettyOriginal), 'pl-sub') : '',
+      state.pettyDisbursed ? paperLine('Disbursement', esc(state.pettyDisbursed), 'pl-sub') : '',
+      state.pettyBalance ? paperLine('Balance on hand', esc(state.pettyBalance), 'pl-sub') : ''
+    ].join('') || paperLine('Original amount', '', 'pl-sub')
+                + paperLine('Disbursement', '', 'pl-sub')
+                + paperLine('Balance on hand', '', 'pl-sub');
+
+    document.getElementById('sfr-paper').innerHTML = `
+      <h1>Secretary&rsquo;s Financial Report</h1>
+      <h2>For the month of ${esc(monthWords(state.month))}</h2>
+
+      <p style="margin:0 0 14px">TOTAL CASH &amp; DEPOSITED AS PER REPORT DATED FROM ${esc(periodWords())}:</p>
+
+      <h3>A. General Fund:</h3>
+      ${paperLine('Per Capita received', peso(num(state.perCapita)), 'pl-sub')}
+      ${state.degree.length ? '<div class="pl-sub" style="margin-top:4px">Degree Fee Received</div>' + paperRows(state.degree, 'pl-sub2') : ''}
+      ${state.cashDues.length ? '<div class="pl-sub" style="margin-top:4px">Annual Dues received:</div>' + paperRows(state.cashDues, 'pl-sub2') : ''}
+      ${paperLine('Total cash received', peso(t.a), 'pl-sub2 pl-strong')}
+
+      <h3>B. Deposited at Lodge Account</h3>
+      ${state.bankDues.length ? '<div class="pl-sub">Annual Dues deposited (online):</div>' : ''}
+      ${paperRows(state.bankDues, 'pl-sub2')}
+      ${paperLine('Total Bank Transfers and Deposits made', peso(t.b), 'pl-sub2 pl-strong')}
+
+      <h3>C. Specific Purpose Fund:</h3>
+      ${paperRows(state.specific, 'pl-sub2')}
+      ${paperLine('Sub-total', peso(t.c), 'pl-sub2 pl-strong')}
+
+      <h3>D. Other Source</h3>
+      ${paperRows(state.other, 'pl-sub2')}
+      ${paperLine('Sub-total', peso(t.d), 'pl-sub2')}
+      ${paperLine('TOTAL RECEIPT', peso(t.receipt), 'pl-strong')}
+
+      <h3>E. Transferred to the Treasurer</h3>
+      ${paperLine('Cash handover', peso(t.handover), 'pl-sub')}
+      ${paperLine('TOTAL', peso(t.total), 'pl-sub2 pl-strong')}
+
+      <h3>F. Balance on hand with the Secretary</h3>
+      ${paperLine(esc(prevMonthWords(state.month)) + ' SFR', peso(t.prior), 'pl-sub')}
+      ${paperLine(esc(monthWords(state.month)) + ' (A only)', peso(t.a), 'pl-sub')}
+      ${paperLine('Total cash received', peso(t.inHand), 'pl-sub2')}
+      ${paperLine('Deposited with ' + esc(state.depositedWhere || '—')
+                  + (state.depositedOn ? ', ' + esc(longDate(state.depositedOn)) : ''),
+                  peso(t.banked), 'pl-sub2')}
+      <div class="pl pl-sub2 pl-strong${neg}"><span class="pl-t">Cash on hand with the Secretary</span><span class="pl-d"></span><span class="pl-a">${peso(t.onHand)}</span></div>
+
+      <h3>Petty Cash Fund:</h3>
+      ${petty}
+
+      <p class="sfr-cert">I hereby certify to the correctness of the foregoing<br>
+        report for the month of ${esc(monthWords(state.month))}.</p>
+
+      <div class="sfr-sign">
+        <div>
+          <div>AUDITED BY:</div>
+          <div class="who">${esc(state.auditor || ' ')}</div>
+          <div class="role">${esc(state.auditorRole || '')}</div>
+        </div>
+        <div>
+          <div>PREPARED BY:</div>
+          <div class="who">${esc(state.secretary || ' ')}</div>
+          <div class="role">${esc(state.secretaryRole || '')}</div>
+        </div>
+        <div>
+          <div style="margin-top:14px">Submitted: ${esc(state.submitted ? longDate(state.submitted) : '—')}</div>
+        </div>
+        <div>
+          <div>APPROVED:</div>
+          <div class="who">${esc(state.master || ' ')}</div>
+          <div class="role">${esc(state.masterRole || '')}</div>
+        </div>
+      </div>`;
+  }
+
+  /* The sheet redraws on every keystroke; the editor only when a line is
+     added or removed. Rebuilding the editor under a typing finger would
+     take the cursor with it. */
+  function draw() { renderEditor(); renderPaper(); }
+  function redrawPaper() { renderPaper(); save(); }
+
+  /* ---------- filling from the payment book ---------- */
+
+  /* A note written by this project reads "OR 1661, received in cash (SFR
+     November 2026)". Anything else is left for the Secretary to label —
+     a blank O.R. on the sheet is honest, a guessed one is not. */
+  function orFrom(note) {
+    const m = String(note || '').match(/\bO\.?R\.?\s*(?:No\.?\s*)?(\d{3,6})\b/i);
+    return m ? m[1] : '';
+  }
+  const bankedNote = note => !/\bcash\b/i.test(String(note || ''));
+
+  async function pull() {
+    const msg = document.getElementById('sfr-msg');
+    if (!state.month) { msg.textContent = 'Choose a month first.'; return; }
+    msg.innerHTML = '<span class="spinner"></span>Reading the payment book…';
+    let data;
+    try {
+      data = apiAuthAvailable
+        ? await postAction({ action: 'dues' })
+        : await jsonp({ action: 'dues', key: adminKey() });
+    } catch (err) { msg.textContent = err.message; return; }
+    if (!data || data.error) { msg.textContent = (data && data.error) || 'Could not read the book.'; return; }
+
+    const inMonth = (data.dues || []).filter(d =>
+      String(d.paidOn || '').slice(0, 7) === state.month
+      && String(d.status || '').toLowerCase() === 'paid'
+      && num(d.amount) > 0);
+
+    if (!inMonth.length) {
+      msg.textContent = 'The payment book records nothing paid in ' + monthWords(state.month)
+        + '. A row only carries a date once it has been paid through the dashboard.';
+      return;
+    }
+
+    /* Replaces the two dues lists and leaves everything else alone: degree
+       fees, the Almoner and the carried balance are not in the book. A
+       line already carrying the same O.R. number keeps whatever was typed
+       over it. */
+    const keepBy = {};
+    [...state.cashDues, ...state.bankDues].forEach(r => { if (r.or) keepBy[r.or] = r; });
+    const cash = [], bank = [];
+    inMonth.forEach(d => {
+      const or = orFrom(d.note);
+      const kept = or && keepBy[or];
+      const row = kept || {
+        who: (d.fullName || d.memberId || '') + (d.year ? ' (for ' + d.year + ')' : ''),
+        or: or,
+        amount: num(d.amount)
+      };
+      (bankedNote(d.note) ? bank : cash).push(row);
+    });
+    state.cashDues = cash;
+    state.bankDues = bank;
+    save();
+    draw();
+    const unlabelled = [...cash, ...bank].filter(r => !r.or).length;
+    msg.textContent = inMonth.length + ' payment' + (inMonth.length === 1 ? '' : 's') + ' in '
+      + monthWords(state.month) + ': ' + cash.length + ' in cash, ' + bank.length + ' deposited'
+      + (unlabelled ? '. ' + unlabelled + ' carr' + (unlabelled === 1 ? 'ies' : 'y')
+         + ' no receipt number in the book — type them in.' : '.')
+      + ' Degree fees, the Almoner and the balance carried in are not in the book; type those.';
+  }
+
+  /* ---------- officers, where the Lodge already knows them ---------- */
+
+  async function fillSignatures() {
+    if (state.auditor && state.secretary && state.master) return;
+    let list = (typeof allOfficers !== 'undefined' && allOfficers && allOfficers.length)
+      ? allOfficers : null;
+    if (!list) {
+      try { const d = await jsonp({ action: 'officers' }); list = d.current || []; }
+      catch (err) { return; }
+    }
+    const find = re => (list.find(o => re.test(String(o.position || ''))) || {}).fullName || '';
+    if (!state.master) state.master = find(/worshipful\s*master/i);
+    if (!state.secretary) state.secretary = find(/^secretary/i);
+    if (!state.auditor) state.auditor = find(/auditor/i);
+    save();
+    draw();
+  }
+
+  /* ---------- wiring ---------- */
+
+  function wire() {
+    if (wired) return;
+    wired = true;
+    const editor = document.getElementById('sfr-editor');
+
+    editor.addEventListener('input', e => {
+      const el = e.target;
+      if (el.dataset.sfrField) { state[el.dataset.sfrField] = el.value; redrawPaper(); return; }
+      if (el.dataset.sfrList) {
+        const row = state[el.dataset.sfrList][Number(el.dataset.sfrI)];
+        if (row) { row[el.dataset.sfrF] = el.value; redrawPaper(); }
+      }
+    });
+    editor.addEventListener('change', e => {       // date inputs
+      if (e.target.dataset.sfrField) { state[e.target.dataset.sfrField] = e.target.value; redrawPaper(); }
+    });
+    editor.addEventListener('click', e => {
+      const add = e.target.closest('[data-sfr-add]');
+      if (add) { state[add.dataset.sfrAdd].push({ who: '', or: '', amount: '' }); save(); draw(); return; }
+      const del = e.target.closest('[data-sfr-del]');
+      if (del) { state[del.dataset.sfrDel].splice(Number(del.dataset.sfrI), 1); save(); draw(); }
+    });
+
+    document.getElementById('sfr-month').addEventListener('change', e => {
+      state = load(e.target.value);
+      if (!state.from || !state.to) defaultPeriod();
+      draw();
+      fillSignatures();
+    });
+    ['sfr-from', 'sfr-to'].forEach(id => {
+      document.getElementById(id).addEventListener('change', e => {
+        state[id === 'sfr-from' ? 'from' : 'to'] = e.target.value;
+        redrawPaper();
+      });
+    });
+    document.getElementById('sfr-pull').addEventListener('click', pull);
+    document.getElementById('sfr-print').addEventListener('click', () => window.print());
+    document.getElementById('sfr-clear').addEventListener('click', () => {
+      if (!confirm('Clear the draft for ' + monthWords(state.month) + '? This cannot be undone.')) return;
+      try { localStorage.removeItem(storeKey(state.month)); } catch (err) { /* nothing to clear */ }
+      state = blank(state.month);
+      defaultPeriod();
+      draw();
+      fillSignatures();
+      document.getElementById('sfr-msg').textContent = 'Cleared.';
+    });
+  }
+
+  /* The month runs from the day after the last report to the end of this
+     one, which is how the Lodge's own reports have always been dated. */
+  function defaultPeriod() {
+    const [y, m] = state.month.split('-').map(Number);
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    state.from = state.from || state.month + '-01';
+    state.to = state.to || state.month + '-' + String(last).padStart(2, '0');
+    document.getElementById('sfr-from').value = state.from;
+    document.getElementById('sfr-to').value = state.to;
+  }
+
+  loadSfrTab = function () {
+    const monthEl = document.getElementById('sfr-month');
+    if (!state) {
+      const now = new Date();
+      monthEl.value = monthEl.value
+        || now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+      state = load(monthEl.value);
+      defaultPeriod();
+    }
+    monthEl.value = state.month;
+    document.getElementById('sfr-from').value = state.from;
+    document.getElementById('sfr-to').value = state.to;
+    wire();
+    draw();
+    fillSignatures();
+  };
+})();
+
 /* ---------------------------------------------------------------------
    ADMIN SUB-TABS
    --------------------------------------------------------------------- */
@@ -6339,6 +6999,7 @@ document.querySelectorAll('.admin-subtab').forEach(btn => {
     if (btn.dataset.sub === 'rollcall') renderRollCallTable();
     if (btn.dataset.sub === 'dues') renderDuesMemberList();
     if (btn.dataset.sub === 'reports') loadReportsTab();
+    if (btn.dataset.sub === 'sfr') loadSfrTab();
     if (btn.dataset.sub === 'activities') loadActivitiesAdmin();
     if (btn.dataset.sub === 'officers') loadOfficersAdmin();
     if (btn.dataset.sub === 'bulletin') loadBulletinAdmin();

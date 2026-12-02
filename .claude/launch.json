@@ -4,7 +4,8 @@
     {
       "name": "nmt-static",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "8777"],
+      "runtimeArgs": ["-m", "http.server", "8777", "-d",
+                      "/Users/bogart/Downloads/Noli Me Tangere System/nmt-lodge-42"],
       "port": 8777
     }
   ]
