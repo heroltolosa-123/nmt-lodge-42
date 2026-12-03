@@ -60,6 +60,31 @@ assert.strictEqual(dry.glBill, 76 * 2850 + 24 * 400,
   'the Grand Lodge charges the full rate for assessable brethren and the life rate for the rest');
 assert.strictEqual(dry.glBill, 226200);
 assert.strictEqual(dry.assessed, 76 * 6200);
+
+/* Dual members. The Grand Lodge charges them a reduced per-head rate, so a
+   roll with dual members on it costs less than the same roll without — and
+   a roll where nobody has filled the column yet must cost exactly what it
+   did before this was added, or the figure moved without new facts. */
+assert.strictEqual(anMoneyFigures({ ...roll, dualActive: 0 }, rates, null, 2027).glBill, 226200,
+  'no dual members recorded must leave the bill exactly as it was');
+assert.strictEqual(anMoneyFigures(roll, { ...rates, glDual: 1200 }, null, 2027).glBill, 226200,
+  'a dual rate with nobody dual must change nothing');
+
+const withDual = anMoneyFigures({ ...roll, dualActive: 10 },
+  { ...rates, glDual: 1200 }, null, 2027);
+assert.strictEqual(withDual.glBill, 66 * 2850 + 10 * 1200 + 24 * 400);
+assert.strictEqual(withDual.dual, 10);
+assert.ok(withDual.glBill < 226200, 'the dual rate is the cheaper one');
+
+// A blank dual rate must not be read as free.
+assert.strictEqual(anMoneyFigures({ ...roll, dualActive: 10 }, rates, null, 2027).glBill, 226200,
+  'with no dual rate given, every assessable brother is billed at the full rate');
+
+// More dual members than assessable brethren is bad data, not a credit.
+const silly = anMoneyFigures({ active: 100, nonLmlActive: 76, lmlActive: 24, dualActive: 500 },
+  { ...rates, glDual: 1200 }, null, 2027);
+assert.strictEqual(silly.dual, 76);
+assert.ok(silly.glBill > 0 && silly.glBill === 76 * 1200 + 24 * 400);
 assert.strictEqual(dry.read, false, 'with no book read, nothing may be claimed about collections');
 assert.strictEqual(dry.collected, undefined,
   'a collection figure invented before the book is read is a fabrication');

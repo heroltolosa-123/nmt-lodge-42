@@ -1937,6 +1937,8 @@
               <input type="number" id="mc-gl" step="10" min="0" value="2850"></label>
             <label class="rc-field"><span>Grand Lodge, life member &#8369;</span>
               <input type="number" id="mc-gllml" step="10" min="0" value="400"></label>
+            <label class="rc-field"><span>Grand Lodge, dual &#8369;</span>
+              <input type="number" id="mc-gldual" step="10" min="0" value="1200"></label>
             <button class="btn btn-sm" type="button" id="mc-load">Read the payment book</button>
           </div>
           <div id="an-money"></div>
@@ -2277,6 +2279,20 @@
         </div>
         <label class="hint" style="display:block;margin-top:14px">Home Address</label>
         <input type="text" id="edit-address" style="width:100%">
+
+        <h3 style="margin:22px 0 4px;font-size:16px">Grand Lodge Record</h3>
+        <p class="hint" style="margin-top:0">As the Grand Lodge holds it. The member number is how the
+           Grand Lodge names a brother in an assessment, so it is worth having right.
+           <strong>Lodge of registration</strong> is the one that costs money: anything other than 42
+           means a dual member, and the Grand Lodge charges a dual member a reduced per-head rate.</p>
+        <div class="grid-2">
+          <div><label class="hint">GL Member Number</label><input type="text" id="edit-glid" placeholder="NCRD-042-…"></div>
+          <div><label class="hint">Lodge of Registration</label><input type="text" id="edit-motherlodge" inputmode="numeric" placeholder="42"></div>
+          <div><label class="hint">Date Initiated</label><input type="date" id="edit-initiated"></div>
+          <div><label class="hint">Date Passed</label><input type="date" id="edit-passed"></div>
+          <div><label class="hint">Place of Birth</label><input type="text" id="edit-pob"></div>
+          <div><label class="hint">Civil Status</label><input type="text" id="edit-civil" placeholder="Married / Single / Widowed"></div>
+        </div>
         <label class="hint" style="display:block;margin-top:14px">Photo URL <span style="font-weight:400">(paste a shareable image link — Google Drive, Imgur, etc.)</span></label>
         <div class="search-row" style="align-items:flex-start">
           <input type="url" id="edit-photourl" placeholder="https://…" style="flex:1">
@@ -4694,6 +4710,8 @@ const ROSTER_EXPORT_COLUMNS = [
   ['Attendance',        m => m.attendanceTotal ?? ''],
   ['Qualified to Vote', m => m.qualifiedToVote || ''],
   ['Arrears',           m => Number(m.arrears) || 0],
+  ['GL Member No.',     m => m.glMemberId || ''],
+  ['Lodge of Reg.',     m => m.motherLodge || ''],
   ['Remarks',           m => m.remarks || m.attendanceRemarks || ''],
   ['Needs a Decision',   m => rosterAttention(m).join('; ')]
 ];
@@ -5709,12 +5727,20 @@ function analyticsData() {
 
   const term = termDetail(thisTerm), prior = termDetail(prevTerm);
   const lmlActive = active.filter(m => String(m.lml || '').trim().toUpperCase() === 'Y').length;
+  /* A brother registered at another lodge is a dual member, and the Grand
+     Lodge charges him a reduced per-head rate. Blank means nobody has
+     filled the column yet, which is not the same as Lodge 42 — so a blank
+     counts as regular and the bill is never quietly understated. */
+  const dualActive = active.filter(m => String(m.lml || '').trim().toUpperCase() !== 'Y'
+    && String(m.motherLodge || '').trim() !== ''
+    && String(m.motherLodge || '').trim() !== '42').length;
 
   return {
     all: fullRoster.length, active: active.length, ages, activeList: active,
     medianAge: ages.length ? ages[Math.floor(ages.length / 2)] : null,
     raisedBy, marks, attenders, statuses, owing, totalArrears, meanRaisings,
-    thisTerm, prevTerm, term, prior, lmlActive, nonLmlActive: active.length - lmlActive,
+    thisTerm, prevTerm, term, prior, lmlActive, dualActive,
+    nonLmlActive: active.length - lmlActive,
     goodStanding: active.filter(m => String(m.goodStanding).toUpperCase() === 'Y').length,
     canVote: active.filter(m => String(m.qualifiedToVote).toUpperCase() === 'Y').length
   };
@@ -5927,9 +5953,12 @@ async function anLoadDues() {
    Pure on purpose: a figure that can only be checked by reading a
    rendered page is a figure nobody checks. */
 function anMoneyFigures(d, rates, rows, year) {
-  const glBill = d.nonLmlActive * rates.glFull + d.lmlActive * rates.glLife;
+  const dual = Math.min(Number(d.dualActive) || 0, d.nonLmlActive);
+  const glBill = (d.nonLmlActive - dual) * rates.glFull
+    + dual * (rates.glDual === undefined ? rates.glFull : rates.glDual)
+    + d.lmlActive * rates.glLife;
   const assessed = d.nonLmlActive * rates.dues;
-  if (!rows) return { glBill, assessed, read: false };
+  if (!rows) return { glBill, assessed, dual, read: false };
 
   const paid = rows.filter(r => parseInt(r.year, 10) === year
     && String(r.status || '').toLowerCase() === 'paid'
@@ -5940,6 +5969,7 @@ function anMoneyFigures(d, rates, rows, year) {
 
   return {
     read: true, glBill, assessed, collected, paidMen, unpaid,
+    dual,
     glGap: collected - glBill,              // over the Grand Lodge's bill, or under it
     unpaidCostsGl: unpaid * rates.glFull,   // what the unpaid still cost the Lodge
     share: assessed ? collected / assessed : 0
@@ -5951,7 +5981,9 @@ function anRenderMoney(d) {
   const rate  = Number(document.getElementById('mc-dues').value) || 0;
   const glFull = Number(document.getElementById('mc-gl').value) || 0;
   const glLife = Number(document.getElementById('mc-gllml').value) || 0;
-  const rates = { dues: rate, glFull, glLife };
+  const glDual = Number(document.getElementById('mc-gldual').value) || 0;
+  const rates = { dues: rate, glFull, glLife, glDual };
+  const dual = Math.min(d.dualActive || 0, d.nonLmlActive);
   const glBill = anMoneyFigures(d, rates, null, 0).glBill;
 
   if (anDues === null) {
@@ -5989,7 +6021,8 @@ function anRenderMoney(d) {
             ? 'Collections cover the Grand Lodge'
             : 'Collections do not yet cover the Grand Lodge'}</h4>
       <p style="margin:0">The Grand Lodge charges <strong>${AN_PESO(glBill)}</strong> for this roll
-         &mdash; ${d.nonLmlActive} at ${AN_PESO(glFull)} and ${d.lmlActive} life members at
+         &mdash; ${d.nonLmlActive - dual} at ${AN_PESO(glFull)}${dual
+            ? `, ${dual} dual members at ${AN_PESO(glDual)}` : ''} and ${d.lmlActive} life members at
          ${AN_PESO(glLife)} &mdash; and charges it whether a brother has paid the Lodge or not.
          ${glGap >= 0
             ? `What has come in leaves <strong>${AN_PESO(glGap)}</strong> over that bill.`
@@ -6206,7 +6239,7 @@ function fcNeeded(ages, lapsePercent, target, years) {
 /* The rates change every year and the Secretary is the one who knows
    them, so they are typed rather than baked in. Re-reading the book on
    every keystroke would be absurd; only the sums are redrawn. */
-['mc-dues', 'mc-gl', 'mc-gllml', 'mc-year'].forEach(id =>
+['mc-dues', 'mc-gl', 'mc-gllml', 'mc-gldual', 'mc-year'].forEach(id =>
   document.getElementById(id).addEventListener('input', () => {
     if (!anCached) return;
     anRenderMoney(anCached);
@@ -7423,6 +7456,12 @@ function openEditMember(memberId) {
   document.getElementById('edit-occupation').value = m.occupation || '';
   document.getElementById('edit-address').value = m.address || '';
   document.getElementById('edit-photourl').value = m.photoUrl || '';
+  document.getElementById('edit-glid').value = m.glMemberId || '';
+  document.getElementById('edit-motherlodge').value = m.motherLodge || '';
+  document.getElementById('edit-initiated').value = m.dateInitiated || '';
+  document.getElementById('edit-passed').value = m.datePassed || '';
+  document.getElementById('edit-pob').value = m.placeOfBirth || '';
+  document.getElementById('edit-civil').value = m.civilStatus || '';
   updatePhotoPreview(m.photoUrl, 'edit-photo-preview');
   document.getElementById('edit-msg').textContent = '';
   document.getElementById('edit-member-card').style.display = 'block';
@@ -7453,7 +7492,13 @@ document.getElementById('edit-save-btn').addEventListener('click', async () => {
         email: document.getElementById('edit-email').value,
         occupation: document.getElementById('edit-occupation').value,
         address: document.getElementById('edit-address').value,
-        photoUrl: document.getElementById('edit-photourl').value
+        photoUrl: document.getElementById('edit-photourl').value,
+        glMemberId: document.getElementById('edit-glid').value,
+        motherLodge: document.getElementById('edit-motherlodge').value,
+        dateInitiated: document.getElementById('edit-initiated').value,
+        datePassed: document.getElementById('edit-passed').value,
+        placeOfBirth: document.getElementById('edit-pob').value,
+        civilStatus: document.getElementById('edit-civil').value
       }
     });
     if (result.error) { msg.textContent = result.error; toast(result.error, 'bad'); return; }
@@ -7828,6 +7873,7 @@ function analyticsExportBuild() {
     ['Brethren on the roll', d.all],
     ['Active brethren', d.active],
     ['Life members', d.lmlActive],
+    ['Dual members', d.dualActive],
     ['Assessable brethren', d.nonLmlActive],
     ['In good standing', d.goodStanding],
     ['Qualified to vote', d.canVote],
